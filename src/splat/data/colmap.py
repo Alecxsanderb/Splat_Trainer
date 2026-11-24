@@ -7,6 +7,28 @@
 #   width
 #   height
 #   params (fx, fy, cx, cy for PINHOLE; f, cx, cy for SIMPLE_PINHOLE)
+        # Ok this addendum is by me. I'm putting this here as a reference for future
+        # rendering math, since these are important later.
+        # 
+        # fx and fy represent focal length, while cx and
+        # cy are principle coordinates. 
+
+        # principle coordinates are simple; they are just the pixel coordinates of the center
+        # of the camera. i. e. a 1920x1080 camera has cx ~= 960 and cy ~= 540. They are
+        # used as part of the rasterization process when drawing 3d objects. Essentially,
+        # the location of an object on-screen is determined via x/z + cx (in camera-relative 
+        # coordinates). Same is done for y and cy. (0,0) in pixel coordinates is the top left 
+        # and adding the principle coordinates effectively offsets the orign to the center of 
+        # the screen when rasterizing.
+
+        # fx and fy determine focal length, which is effectively field of view (FOV).
+        # you may notice in the above projection, x/z + cx doesn't contain any scale,
+        # it just determines how far away from the center of the screen an object
+        # should be drawn, relative to its depth. Intuitively, we can think of it
+        # as drawing objects smaller as they grow closer to the center, which causes
+        # them to appear 3D since it gives the viewer a sense of perspective.
+        # fx and fy are scalars determine how strong this effect is. Higher fx and fy
+        # lead to stronger distortion, leading to an effect like a fisheye lens. 
 
 # IMAGES.BIN, per image:
 #   image_id
@@ -206,12 +228,12 @@ def read_point3D_data(point3D_file: Path):
 
 
 
-if __name__ == "__main__":
-    # paths to the binary files for the bonsai dataset
-    camera_path = Path(__file__).parent.parent.parent.parent / "data" / "mipnerf360" / "bonsai" / "sparse/0" / "cameras.bin"
-    image_path = Path(__file__).parent.parent.parent.parent / "data" / "mipnerf360" / "bonsai" / "sparse/0" / "images.bin"
-    point3D_path = Path(__file__).parent.parent.parent.parent / "data" / "mipnerf360" / "bonsai" / "sparse/0" / "points3D.bin"
-    # calling methods to read the data
-    cameras = read_camera_data(camera_path)
-    images = read_image_data(image_path)
-    points3D = read_point3D_data(point3D_path)
+# if __name__ == "__main__":
+#     # paths to the binary files for the bonsai dataset
+#     camera_path = Path(__file__).parent.parent.parent.parent / "data" / "mipnerf360" / "bonsai" / "sparse/0" / "cameras.bin"
+#     image_path = Path(__file__).parent.parent.parent.parent / "data" / "mipnerf360" / "bonsai" / "sparse/0" / "images.bin"
+#     point3D_path = Path(__file__).parent.parent.parent.parent / "data" / "mipnerf360" / "bonsai" / "sparse/0" / "points3D.bin"
+#     # calling methods to read the data
+#     cameras = read_camera_data(camera_path)
+#     images = read_image_data(image_path)
+#     points3D = read_point3D_data(point3D_path)

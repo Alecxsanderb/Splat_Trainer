@@ -32,13 +32,14 @@ class Scene:
 
 
 # folder_dir is type Path, not string
-def load_scene(folder_dir: Path, downsample = 8, eval = True) -> Scene:
+def load_scene(folder_dir: Path, downsample = 8, eval_split = True, device="cpu") -> Scene:
     """
     Load a scene from a COLMAP reconstruction.
     Args:
         folder_dir: Path to the directory containing the COLMAP reconstruction (cameras.bin, images.bin, points3D.bin).
         downsample: the ratio by which the image resolution should be downsampled. Default 8, the lowest resolution
-        eval: boolean for whether the dataset should hold out images to use for evaluation
+        eval_split: boolean for whether the dataset should hold out images to use for evaluation
+        device: sets the device the tensors are formatted for. Defaults to cpu
     Returns:
         A Scene object containing the views, points3D, colors, and extent.
     """
@@ -81,7 +82,7 @@ def load_scene(folder_dir: Path, downsample = 8, eval = True) -> Scene:
     views = []
 
     # Hold out every 8th image for evaluation if eval is True, otherwise use all images for training
-    if eval:
+    if eval_split:
         test_views = []
 
     for i, entry in enumerate(images.values()):
@@ -94,7 +95,7 @@ def load_scene(folder_dir: Path, downsample = 8, eval = True) -> Scene:
             image = np.asarray(img.convert("RGB"))
         H, W = image.shape[:2]
 
-        pixels = torch.from_numpy(image).float() / 255.0 # convert to float32 and normalize to [0, 1]
+        pixels = torch.from_numpy(image).to(dtype=torch.float32, device=device) / 255.0 # convert to float32 and normalize to [0, 1]
 
         # Get the camera parameters
         camera = cameras[entry["camera_id"]]
@@ -116,9 +117,9 @@ def load_scene(folder_dir: Path, downsample = 8, eval = True) -> Scene:
         params = (fx, fy, cx, cy)
 
         # Get the rotation, translation, and camera center for this view
-        rotation = R[i].float() # convert to float32
-        translation = translations[i].float() # convert to float32
-        center = C[i].float() # convert to float32
+        rotation = R[i].to(dtype=torch.float32, device=device) # convert to float32
+        translation = translations[i].to(dtype=torch.float32, device=device) # convert to float32
+        center = C[i].to(dtype=torch.float32, device=device) # convert to float32
 
         view = View(
             name=entry["name"],
@@ -131,18 +132,18 @@ def load_scene(folder_dir: Path, downsample = 8, eval = True) -> Scene:
             C=center
         )
 
-        if eval and i % 8 == 0: # Hold out every 8th image for evaluation (if we are in eval mode)
+        if eval_split and i % 8 == 0: # Hold out every 8th image for evaluation (if we are in eval mode)
             test_views.append(view)
         else:
             views.append(view)
 
     # convert position and color dicts to tensors
-    points3D_tensor = torch.tensor([xyz["position"] for xyz in points3D.values()], dtype=torch.float32)
-    rgb_tensor = torch.tensor([rgb["color"] for rgb in points3D.values()], dtype=torch.float32)
+    points3D_tensor = torch.tensor([xyz["position"] for xyz in points3D.values()], dtype=torch.float32, device=device)
+    rgb_tensor = torch.tensor([rgb["color"] for rgb in points3D.values()], dtype=torch.float32, device=device)
 
     return Scene(
         views=views,
-        test_views=test_views if eval else [],
+        test_views=test_views if eval_split else [],
         points3D=points3D_tensor,
         colors=rgb_tensor,
         extent=extent

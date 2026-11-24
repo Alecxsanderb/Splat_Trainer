@@ -5,14 +5,7 @@ from dataclasses import dataclass
 import torch
 import math
 
-# Zeroth-order real spherical harmonic basis constant: Y_0^0 = 1 / (2 * sqrt(pi))
-# Defined in the official 3DGS reference code (utils/sh_utils.py), adapted from Plenoxels (svox2).
-# Paper: Kerbl et al., "3D Gaussian Splatting for Real-Time Radiance Field Rendering" (SIGGRAPH 2023)
-C0 = 0.28209479177387814
-# I'm not well-versed in the exact math behind spherical harmonics so I won't claim to know exactly how
-# this constant is derived, but I know it plays a role in normalizing the coefficients we find later,
-# which prevents us from aquiring a value outside of the 0-255 range that rgb requires.
-
+import splat.rasterizer.sh as sh
 
 # names of the fields in the Gaussian class
 GAUSSIAN_FIELDS = ("xyz",
@@ -164,7 +157,7 @@ class Gaussians:
 
             # convert the colors tensor from Scene to a DC tensor
             rgb = rgb.to(device=device, dtype=dtype)
-            DC = ((rgb/255 - 0.5) / C0).unsqueeze(1)
+            DC = ((rgb/255 - 0.5) / sh.C0).unsqueeze(1)
             # initialize subsequent bands as 0s
             rest = torch.zeros((P,(((max_sh_degree + 1) ** 2) - 1), 3), device=device, dtype=dtype)
 
