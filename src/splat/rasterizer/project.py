@@ -233,8 +233,17 @@ def conic_and_radius(sxx, sxy, syy, means2d, valid, W, H):
 
 
 def project(gaussians: Gaussians, view: View, near=0.2) -> Projected:
+    """
+    Projects a scene onto the camera.
+    Args:
+        gaussians: Gaussians to render
+        view: the view they are rendered against
+        near: the distance at which Gaussians are culled for being too close. Defaults to 0.2
+    Returns:
+        A Projected NamedTuple. Contains means2d, conics, depths, radii, colors, and opacities
+    """
 
-
+    # check that view dtype and device are the same as the Gaussians
     if view.R.dtype != gaussians.xyz.dtype:
         raise ValueError(f"View datatype is {view.R.dtype} while gaussian dtype is {gaussians.xyz.dtype}")
     if view.t.dtype != gaussians.xyz.dtype:
@@ -249,25 +258,40 @@ def project(gaussians: Gaussians, view: View, near=0.2) -> Projected:
     if view.C.device != gaussians.xyz.device:
         raise ValueError(f"View device is {view.C.device} while gaussian device is {gaussians.xyz.device}")
 
+    # extract view parameters
     fx, fy, cx, cy = view.params
 
+    # find 3d covariance (3d shape)
     cov3d = covariance_3d(gaussians.scale, gaussians.rotation)
 
+    # find t_cam, valid, z_safe (camera-relative coordinates, which Gaussians are not culled, and safe z values for the culled ones)
     t_cam, valid, z_safe = world_to_camera(gaussians.xyz, view.R, view.t, near)
 
+    # find 2d coordinates of Gaussian centers
     means2d = project_means(t_cam, z_safe, fx, fy, cx, cy)
 
 
+
+    # width and height of screen
     W, H = view.width, view.height
 
+    # find Jacobians
     J = jacobian(t_cam, z_safe, fx, fy, W, H)
+
+    # find 2d covariance matrix
     sxx, sxy, syy = covariance2d(J, view.R, cov3d)
+
+    # find conics and radii (2d covariance matrix inverse and maximum radius of the 2d projection)
     conics, radii = conic_and_radius(sxx, sxy, syy, means2d, valid, W, H)
 
+    # viewing directions from camera to Gaussians, as unit vectors
     dirs = torch.nn.functional.normalize(gaussians.xyz - view.C, dim=-1)
+    # SH coefficients
     coeffs = torch.cat((gaussians.features_DC, gaussians.features_rest), dim=1)
+    # the color for each Gaussian, as viewed by the camera
     colors = eval_sh_degree(gaussians.SHdegree_active, coeffs, dirs)
 
+    # Gaussian depths and opacities (will be used during compositing)
     depths = t_cam[:, 2]
     opacities = torch.squeeze(gaussians.opacity, dim=-1)
 
