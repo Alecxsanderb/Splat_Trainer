@@ -135,7 +135,7 @@ class Gaussians:
 
     # initialize a Gaussian cloud from SFM points
     @classmethod
-    def from_sfm(cls, xyz: torch.Tensor, rgb: torch.Tensor, max_sh_degree=3, device="cpu", dtype=torch.float32):
+    def from_sfm(cls, xyz: torch.Tensor, rgb: torch.Tensor, max_sh_degree=3, *, device="cpu", dtype=torch.float32):
         """
         Initializes a Gaussian cloud from SFM data.
         Args:
@@ -196,7 +196,7 @@ class Gaussians:
 
     # initialize a Gaussian cloud randomly
     @classmethod
-    def from_random(cls, n, bbox_min, bbox_max, max_sh_degree=3, seed=42, device="cpu", dtype=torch.float32):
+    def from_random(cls, n, bbox_min, bbox_max, max_sh_degree=3, seed=42, *, device="cpu", dtype=torch.float32):
         """
         Initializes a random Gaussian cloud of count n within some bounding box. Can be seeded.
         Args:

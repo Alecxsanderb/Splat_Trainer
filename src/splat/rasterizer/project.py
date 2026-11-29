@@ -232,7 +232,7 @@ def conic_and_radius(sxx, sxy, syy, means2d, valid, W, H):
     return conics, radii
 
 
-def project(gaussians: Gaussians, view: View, near=0.2) -> Projected:
+def project(gaussians: Gaussians, view: View, *, near=0.2) -> Projected:
     """
     Projects a scene onto the camera.
     Args:
