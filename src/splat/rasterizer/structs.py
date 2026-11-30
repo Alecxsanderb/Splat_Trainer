@@ -15,7 +15,10 @@ Projected = namedtuple("Projected", [
 RenderOutput = namedtuple( "RenderOutput", [
     "image",   # H x W x 3
     "final_T", # H x W
-    "means2d", # Nx2, float
+    "means2d", # N x 2, float
     "radii",   # N, int32
-    "contrib"  # N, defaults to None
-])
+    "contrib",  # N
+    "n_pairs" # int | None
+    ],
+    defaults=(None,)
+    )

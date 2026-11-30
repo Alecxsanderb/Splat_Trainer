@@ -4,6 +4,7 @@ import torch
 import torch.utils.checkpoint
 
 from splat.rasterizer.structs import RenderOutput, Projected
+from splat.rasterizer.tiles import TILE, bin_and_sort
 
 ALPHA_MIN = 1/255
 ALPHA_MAX = 0.99
@@ -33,6 +34,28 @@ def pixel_centers(H, W, *, dtype, device):
 
     return pix
 
+# TODO: docstring & comments
+def tile_pixels(H, W, *, dtype, device):
+    """
+    """
+    Tx = (W + (TILE - 1)) // TILE
+    Ty = (H + (TILE - 1)) // TILE
+    T = Tx * Ty
+
+    Hp = Ty * TILE
+    Wp = Tx * TILE
+
+    grid = pixel_centers(Hp, Wp, dtype=dtype, device=device)
+    grid = grid.reshape(Ty, TILE, Tx, TILE, 2)
+
+    # tiled pixels
+    pix = grid.permute(0, 2, 1, 3, 4).reshape(T, (TILE * TILE), 2)
+
+    # valid mask
+    valid = (pix[..., 0] < W) & (pix[..., 1] < H)
+
+    return pix, valid
+
 
 
 # renders actual Gaussians, opacity, color, and shape on-screen
@@ -43,7 +66,23 @@ def pixel_centers(H, W, *, dtype, device):
 # that chunk's contribution to the current total. The dense compositor has B=1, while the tiled is
 # more dynamic. Sorting, chunking, and tiling are all handled by the caller; i.e the composite_dense()
 # and composite_tiled() functions.
-def _blend_chunk(means2d, conics, opacities, colors, entry_valid, pix, T_run, *, done, exact=False):
+def _blend_chunk(
+        means2d, 
+        conics, 
+        opacities, 
+        colors, 
+        entry_valid, 
+        pix, 
+        T_run, 
+        *, 
+        done, 
+        exact=False
+    ) -> tuple[
+        torch.Tensor,
+        torch.Tensor,
+        torch.Tensor,
+        torch.Tensor
+        ]:
     """
     Computes the color at each pixel for one chunk of Gaussians. This works across the tiled and dense compositors,
     and should only be called by those two methods. Requires Gaussians and pixels to be chunked and tiled beforehand,
@@ -151,9 +190,36 @@ def _blend_chunk(means2d, conics, opacities, colors, entry_valid, pix, T_run, *,
 
 
 
-
-def composite_dense(proj: Projected, H, W, bg, *, K=64, exact=False, checkpoint=False, return_contrib=False) -> RenderOutput:
+# TODO: finish comments
+def composite_dense(
+        proj: Projected,
+        H,
+        W,
+        bg,
+        *,
+        K=64,
+        exact=False,
+        checkpoint=False,
+        return_contrib=False
+    ) -> RenderOutput:
     """
+    Dense compositor of an image. Dense means the screen is not tiled, so every pixel checks every Gaussian for their contribution
+    to the color of that pixel, unless its transmittance is already near 0. The tiled version should render several times faster,
+    but this is good to compare against.
+    Args:
+        proj: the output of project(); all the info about how Gaussians are drawn on screen
+        H: height of the view
+        W: width of the view
+        K: the chunk size for _blend_chunk()
+        exact: see _blend_chunk() docstring
+        return_contrib: toggle for whether the contribution of each Gaussian should be tracked; only used for potential optimizations
+    Returns:
+        RenderOutput:
+                "image",   H x W x 3, rgb values per pixel
+                "final_T", H x W, the remaining transmittance for each pixel
+                "means2d", N x 2, float
+                "radii",   N, int32
+                "contrib"  N, defaults to None
     """
 
     device = proj.means2d.device
@@ -194,30 +260,30 @@ def composite_dense(proj: Projected, H, W, bg, *, K=64, exact=False, checkpoint=
 
         if not checkpoint:
             rgb_add, T_run, done, w_entry = _blend_chunk(
-                                            means2d,
-                                            conics,
-                                            opacities,
-                                            colors,
-                                            valid_mask,
-                                            pix,
-                                            T_run,
-                                            done=done,
-                                            exact=exact
-                                        )
+                means2d,
+                conics,
+                opacities,
+                colors,
+                valid_mask,
+                pix,
+                T_run,
+                done=done,
+                exact=exact
+            )
         else:
             rgb_add, T_run, done, w_entry = torch.utils.checkpoint.checkpoint(
-                                                _blend_chunk,
-                                                means2d,
-                                                conics,
-                                                opacities,
-                                                colors,
-                                                valid_mask,
-                                                pix,
-                                                T_run,
-                                                done=done,
-                                                exact=exact,
-                                                use_reentrant=False
-                                            )
+                _blend_chunk,
+                means2d,
+                conics,
+                opacities,
+                colors,
+                valid_mask,
+                pix,
+                T_run,
+                done=done,
+                exact=exact,
+                use_reentrant=False
+            )
 
         rgb = rgb + rgb_add
         if return_contrib:
@@ -236,5 +302,125 @@ def composite_dense(proj: Projected, H, W, bg, *, K=64, exact=False, checkpoint=
     )
             
 
-        
+# TODO: finish comments
+# TODO: finish docstring
+def composite_tiled(
+        proj: Projected, 
+        H, 
+        W, 
+        bg, 
+        *, 
+        K=64, 
+        exact=False, 
+        checkpoint=False, 
+        return_contrib=False
+    ) -> RenderOutput:
+    """
+    """
+    # device, dtype, and number of Gaussians (N)
+    device = proj.means2d.device
+    dtype = proj.means2d.dtype
+
+    N = proj.means2d.shape[0]
+
+    # get gid-tile pairs
+    gauss_ids, ranges, M = bin_and_sort(proj.means2d, proj.radii, proj.depths, H, W)
+
+    # get the tiled pixels
+    pix, valid = tile_pixels(H, W, dtype=dtype, device=device)
+
+    # number of tiles
+    T = pix.shape[0]
+
+    # number of tiles across the screen horizontally and vertically
+    Tx = (W + (TILE - 1)) // TILE
+    Ty = (H + (TILE - 1)) // TILE
+
+    # loop bounds
+    starts = ranges[:, 0]
+    ends = ranges[:, 1]
+    lengths = ends - starts
+
+    max_len = int(lengths.max())
+    n_chunks = (max_len + K - 1) // K
+
+    # initial state
+    T_run = valid.to(dtype)
+    done = ~valid
+    rgb = torch.zeros(T, (TILE * TILE), 3, device=device, dtype=dtype)
+    slot = torch.arange(K, device=device)
+
+    if return_contrib:
+        contrib = torch.zeros(N, device=device, dtype=dtype)
+    else:
+        contrib = None
+
+    # loop
+    for c in range(n_chunks):
+        idx = starts[:, None] + c * K + slot[None, :]
+        entry_valid = idx < ends[:, None]
+
+        # safeguard against tiles at the end of gauss_ids
+        # if those tiles have less Gaussians than the maximum, we run the risk
+        # of pointing to indicies past M, so this guards against that
+        idx_safe = torch.where(entry_valid, idx, 0)
+
+        # get gids that are on-screen
+        gids = gauss_ids[idx_safe]
+        gids = torch.where(entry_valid, gids, 0)
+
+        means2d = proj.means2d[gids]
+        conics = proj.conics[gids]
+        opacities = proj.opacities[gids]
+        colors = proj.colors[gids]
+
+        if not checkpoint:
+            rgb_add, T_run, done, w_entry = _blend_chunk(
+                means2d,
+                conics,
+                opacities,
+                colors,
+                entry_valid,
+                pix,
+                T_run,
+                done=done,
+                exact=exact
+            )
+        else:
+            rgb_add, T_run, done, w_entry = torch.utils.checkpoint.checkpoint(
+                _blend_chunk,
+                means2d,
+                conics,
+                opacities,
+                colors,
+                entry_valid,
+                pix,
+                T_run,
+                done=done,
+                exact=exact,
+                use_reentrant=False
+            )
+
+        rgb = rgb + rgb_add
+        if return_contrib:
+            contrib.index_add_(0, gids.reshape(-1), (w_entry * entry_valid).reshape(-1))
+
+    bg = torch.as_tensor(bg, dtype=dtype, device=device)
+    image_tiles = rgb + T_run[..., None] * bg
+    image = image_tiles.reshape(Ty, Tx, TILE, TILE, 3).permute(0, 2, 1, 3, 4)
+
+    image = image.reshape(Ty * TILE, Tx * TILE, 3)[:H, :W]
+
+
+    final_T = T_run.reshape(Ty, Tx, TILE, TILE).permute(0, 2, 1, 3)
+    final_T = final_T.reshape(Ty * TILE, Tx * TILE)[:H, :W]
+
+    return RenderOutput(
+        image=image,
+        final_T=final_T,
+        means2d=proj.means2d,
+        radii=proj.radii,
+        contrib=contrib,
+        n_pairs=M
+    )
         

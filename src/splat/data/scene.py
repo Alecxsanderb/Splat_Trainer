@@ -32,7 +32,13 @@ class Scene:
 
 
 # folder_dir is type Path, not string
-def load_scene(folder_dir: Path, downsample = 8, eval_split = True, *, device="cpu") -> Scene:
+def load_scene(
+        folder_dir: Path, 
+        downsample = 8, 
+        eval_split = True, 
+        *, 
+        device="cpu"
+    ) -> Scene:
     """
     Load a scene from a COLMAP reconstruction.
     Args:
