@@ -13,6 +13,9 @@ data/*
 !data/.gitkeep
 runs/*
 !runs/.gitkeep
+!runs/smoke1
+runs/smoke1/compare_train_0.png
+runs/smoke1/gaussians.pt
 
 # Artifacts
 *.ply
