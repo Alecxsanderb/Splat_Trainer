@@ -7,6 +7,7 @@ import math
 import argparse
 import dataclasses
 import csv
+import tqdm
 
 from pathlib import Path
 from collections import namedtuple
@@ -135,7 +136,8 @@ def train_loop(s: Setup, cfg: config.TrainConfig, start_iter=1):
     running = torch.zeros((), device=cfg.device)
     interval_count = 0
 
-    for it in range(start_iter, cfg.iterations + 1):
+    pbar = tqdm(range(start_iter, cfg.iterations + 1), total=cfg.iterations, initial=start_iter - 1)
+    for it in pbar:
         s.xyz_group["lr"] = optim.xyz_lr(it, s.xyz_lr_init, s.xyz_lr_final, cfg.lr_xyz_max_steps)
 
         if it % cfg.sh_interval == 0 and gaussians.SHdegree_active < gaussians.SHdegree_max:
@@ -180,15 +182,16 @@ def train_loop(s: Setup, cfg: config.TrainConfig, start_iter=1):
                 "ssim": ssim_val.item(), 
                 "n_gaussians": gaussians.N, 
                 "s_per_it": s_per_it, 
-                "n_pairs": int(out.n_pairs) if out.n_pairs is not None else "dense", 
+                "n_pairs": int(out.n_pairs) if out.n_pairs is not None else None, 
                 "sh_degree": gaussians.SHdegree_active, 
                 "xyz_lr": s.xyz_group["lr"],
             }
             log_row(s.run_dir / "log.csv", row)
             live_log = ""
             for k, v in row.items():
-                live_log += f"{k} {v} | "
-            print(live_log)
+                live_log += f"{k} {v:.4g} | "
+            tqdm.write(live_log)
+            pbar.set_postfix(loss=mean_loss, N=gaussians.N)
 
             running = torch.zeros((), device=cfg.device)
             interval_count = 0

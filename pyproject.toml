@@ -6,9 +6,13 @@ build-backend = "setuptools.build_meta"
 name = "splat"
 version = "0.1.0"
 description = "Custom 3D Gaussian Splatting trainer with a hand-written PyTorch rasterizer"
-requires-python = ">=3.10"
-# torch is intentionally NOT listed: install a ROCm (or CUDA) build separately. See README.
+# 3.12+: some f-strings nest same-type quotes, which earlier versions reject.
+requires-python = ">=3.12"
+# torch is left unpinned on purpose. On the PC, install the ROCm build of torch
+# (and torchvision, if using the eval extra) from AMD's/PyTorch's ROCm index
+# FIRST; pip then treats "torch" as satisfied and won't swap in a CUDA/CPU wheel.
 dependencies = [
+    "torch",
     "numpy",
     "pillow",
     "pyyaml",
@@ -16,5 +20,24 @@ dependencies = [
     "matplotlib",
 ]
 
+[project.optional-dependencies]
+# Test-set metrics. lpips depends on torchvision: install a torchvision that
+# matches your torch build (ROCm on the PC) before installing this extra.
+eval = [
+    "lpips",
+]
+# Tests, plus a reference SSIM to check loss.py against.
+dev = [
+    "pytest",
+    "pytorch-msssim",
+]
+
+[project.scripts]
+# Same as `python -m splat.trainer --config ...`
+splat-train = "splat.trainer:main"
+
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
