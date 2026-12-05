@@ -1,0 +1,6 @@
+scene: mipnerf360/bonsai
+run_name: fit_sfm
+fixed_view: 0
+iterations: 20
+log_interval: 5
+device: mps

@@ -18,6 +18,15 @@ GAUSSIAN_FIELDS = ("xyz",
                    "SHdegree_max"
                    )
 
+# the fields that can be trained
+TRAINABLE_GAUSSIAN_FIELDS = ("xyz",
+                   "log_scales",
+                   "quats_raw",
+                   "opacity_logits",
+                   "features_DC",
+                   "features_rest",
+                   )
+
 
 @dataclass(eq=False, slots=True, kw_only=True)
 class Gaussians:
