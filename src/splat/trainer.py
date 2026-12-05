@@ -198,8 +198,27 @@ def train_loop(s: Setup, cfg: config.TrainConfig, start_iter=1):
 
 
 def train(cfg: config.TrainConfig):
+    start_setup = time.perf_counter()
+    print("Begin setup")
+
     s = setup(cfg)
+
+    end_setup = time.perf_counter()
+    print(f"Setup finished in {end_setup - start_setup:.3f} seconds")
+
+
     train_loop(s, cfg=cfg)
+
+    gaussians = s.gaussians
+    torch.save({"xyz": gaussians.xyz.detach().cpu(),
+                "log_scales": gaussians.log_scales.detach().cpu(),
+                "quats_raw": gaussians.quats_raw.detach().cpu(),
+                "opacity_logits": gaussians.opacity_logits.detach().cpu(),
+                "features_DC": gaussians.features_DC.detach().cpu(),
+                "features_rest": gaussians.features_rest.detach().cpu(),
+                }, 
+                f=s.run_dir / "gaussians.pt"
+            )
 
 
 def main():

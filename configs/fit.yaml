@@ -1,3 +1,4 @@
+# quick test just to see if everything runs
 scene: mipnerf360/bonsai
 run_name: fit_sfm
 fixed_view: 0

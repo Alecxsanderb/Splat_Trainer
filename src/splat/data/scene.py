@@ -5,6 +5,8 @@ from pathlib import Path
 
 import numpy as np
 import torch
+import warnings
+
 from PIL import Image
 
 from splat.data.colmap import read_camera_data, read_image_data, read_point3D_data
@@ -101,6 +103,8 @@ def load_scene(
             image = np.asarray(img.convert("RGB"))
         H, W = image.shape[:2]
 
+
+        # this line gives a warning but it's not been an issue
         pixels = torch.from_numpy(image).to(dtype=torch.float32, device=device) / 255.0 # convert to float32 and normalize to [0, 1]
 
         # Get the camera parameters

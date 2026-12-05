@@ -8,6 +8,7 @@ import math
 import splat.rasterizer.sh as sh
 
 # names of the fields in the Gaussian class
+# I didn't end up using this
 GAUSSIAN_FIELDS = ("xyz",
                    "log_scales",
                    "quats_raw",
