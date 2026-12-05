@@ -1,9 +1,8 @@
-iterations: 7000
-dataset: mipnerf360
+# dev run
+run_name: dev_sfm_7k
+dataset: mipnerf360/bonsai
 downsample: 8
-test_holdout_every: 8
-tile_size: 16
-ssim_lambda: 0.2
-sh_degree_interval: 1000
-densify_until_fraction: 0.5
-learning_rates: {}  # author fills in
+iterations: 7000
+log_interval: 50
+device: cuda # I have an AMD card but torch supports the ROCm env using the same cuda syntax
+# leaving out the FixedView line causes the program to default to None, so it uses the ShuffledSampler

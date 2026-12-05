@@ -50,7 +50,7 @@ def setup(cfg: config.TrainConfig) -> Setup:
     torch.manual_seed(cfg.seed)
     numpy.random.seed(cfg.seed)
 
-    # for shuffled sampler if I get to it
+    # for shuffled sampler
     generator = torch.Generator(device="cpu").manual_seed(cfg.seed)
 
     run_folder = Path(splat.__file__).parents[2] / "runs" / cfg.run_name
@@ -86,7 +86,7 @@ def setup(cfg: config.TrainConfig) -> Setup:
     if cfg.fixed_view is not None:
         sampler = dataset.FixedSampler(index=cfg.fixed_view, num_views=len(scene_data.views))
     else:
-        raise NotImplementedError("Shuffled Sampler not done")
+        sampler = dataset.ShuffledSampler(num_views=len(scene_data.views), generator=generator)
 
     run_folder.mkdir(parents=True, exist_ok=False)
     config.save_config(cfg, run_dir=run_folder)
@@ -127,7 +127,7 @@ def train_loop(s: Setup, cfg: config.TrainConfig, start_iter=1):
     gaussians: Gaussians = s.gaussians
     optimizer = s.optimizer
     views = s.scene.views
-    sampler: dataset.FixedSampler = s.sampler
+    sampler: dataset.Sampler = s.sampler
 
     bg = torch.zeros(3, device=cfg.device, dtype=torch.float32)
 
