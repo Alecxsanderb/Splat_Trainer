@@ -1,0 +1,7 @@
+scene: mipnerf360/bonsai
+run_name: check_saves
+iterations: 40
+log_interval: 10
+device: cuda
+save_interval: 20
+# dry run to see how this performs on my pc

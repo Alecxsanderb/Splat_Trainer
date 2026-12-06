@@ -129,7 +129,7 @@ splat-train --config configs/dev.yaml
 ### Before/after render comparison (AI-assisted viz)
 
 ```
-python -m splat.assisted.viz.compare_fit --run <runs/name> [--split train|test] [--view <index>] [--device <device>] [--show]
+python -m splat.assisted.compare_fit --run <runs/name> [--split train|test] [--view <index>] [--device <device>] [--show]
 ```
 
 - Saves `compare_<split>_<view>.png` in the run folder: ground truth, before training,
@@ -139,7 +139,7 @@ python -m splat.assisted.viz.compare_fit --run <runs/name> [--split train|test] 
 ### PLY export for external viewers (AI-assisted export)
 
 ```
-python -m splat.assisted.export.to_ply --run <runs/name> [--out <path.ply>] [--min-opacity <alpha>]
+python -m splat.assisted.to_ply --run <runs/name> [--out <path.ply>] [--min-opacity <alpha>]
 ```
 
 - Writes `point_cloud.ply` in the run folder (standard 3DGS layout), for SuperSplat,

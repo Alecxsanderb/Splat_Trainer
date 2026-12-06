@@ -136,7 +136,7 @@ def train_loop(s: Setup, cfg: config.TrainConfig, start_iter=1):
     running = torch.zeros((), device=cfg.device)
     interval_count = 0
 
-    pbar = tqdm(range(start_iter, cfg.iterations + 1), total=cfg.iterations, initial=start_iter - 1)
+    pbar = tqdm.tqdm(range(start_iter, cfg.iterations + 1), total=cfg.iterations, initial=start_iter - 1)
     for it in pbar:
         s.xyz_group["lr"] = optim.xyz_lr(it, s.xyz_lr_init, s.xyz_lr_final, cfg.lr_xyz_max_steps)
 
@@ -190,12 +190,16 @@ def train_loop(s: Setup, cfg: config.TrainConfig, start_iter=1):
             live_log = ""
             for k, v in row.items():
                 live_log += f"{k} {v:.4g} | "
-            tqdm.write(live_log)
+            pbar.write(live_log)
             pbar.set_postfix(loss=mean_loss, N=gaussians.N)
 
             running = torch.zeros((), device=cfg.device)
             interval_count = 0
             start = time.perf_counter()
+
+        if it % cfg.save_interval == 0:
+            save_gaussians(gaussians=gaussians, path=s.run_dir / f"gaussians_{it:05d}.pt")
+
 
     return s
 
@@ -213,16 +217,24 @@ def train(cfg: config.TrainConfig):
     train_loop(s, cfg=cfg)
 
     gaussians = s.gaussians
-    torch.save({"xyz": gaussians.xyz.detach().cpu(),
-                "log_scales": gaussians.log_scales.detach().cpu(),
-                "quats_raw": gaussians.quats_raw.detach().cpu(),
-                "opacity_logits": gaussians.opacity_logits.detach().cpu(),
-                "features_DC": gaussians.features_DC.detach().cpu(),
-                "features_rest": gaussians.features_rest.detach().cpu(),
-                }, 
-                f=s.run_dir / "gaussians.pt"
-            )
+    save_gaussians(gaussians=gaussians, path=s.run_dir / "gaussians.pt")
+    
 
+def save_gaussians(gaussians: Gaussians, path: Path):
+    """
+    Save gaussians to file.
+    """
+    torch.save({"xyz": gaussians.xyz.detach().cpu(),
+                    "log_scales": gaussians.log_scales.detach().cpu(),
+                    "quats_raw": gaussians.quats_raw.detach().cpu(),
+                    "opacity_logits": gaussians.opacity_logits.detach().cpu(),
+                    "features_DC": gaussians.features_DC.detach().cpu(),
+                    "features_rest": gaussians.features_rest.detach().cpu(),
+                    "SHdegree_active": gaussians.SHdegree_active,
+                    "SHdegree_max": gaussians.SHdegree_max
+                    }, 
+                    f=path
+                )
 
 def main():
     parser = argparse.ArgumentParser(description="train a splat with config")

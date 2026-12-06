@@ -1,7 +1,6 @@
 # dev run
 run_name: dev_sfm_7k
-dataset: mipnerf360/bonsai
-downsample: 8
+scene: mipnerf360/bonsai
 iterations: 7000
 log_interval: 50
 device: cuda # I have an AMD card but torch supports the ROCm env using the same cuda syntax

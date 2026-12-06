@@ -1,6 +1,5 @@
 # HUMAN-WRITTEN (core) — see CLAUDE.md. Do not AI-generate content in this file.
 
-import torch
 import yaml
 
 import dataclasses
@@ -22,6 +21,7 @@ class TrainConfig:
     K: int = 64 # compositor chunk size
     checkpoint: bool = True # whether to use torch checkpoint to save memory
     sh_interval: int = 1000
+    save_interval: int = 1000 # how often to save the splat
 
     # learning rates
     lr_xyz_init: float = 1.6e-4
@@ -47,7 +47,7 @@ def load_config(path) -> TrainConfig:
     # if any keys in the yaml file aren't recognized
     unknown = set(data) - fields
     if unknown:
-        raise ValueError("invalid config file")
+        raise ValueError(f"invalid config file {unknown}")
 
     return TrainConfig(**data)
 
