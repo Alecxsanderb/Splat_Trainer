@@ -8,7 +8,7 @@ plus efficiency-oriented extensions. Fall 2026 AI course final project.
   Assistants may explain concepts and point out likely bugs, but may not write code or give fixes.
 - `src/splat/assisted/`, `scripts/`: AI-assisted allowed; each file starts with the header
   `# AI-ASSISTED (non-core) — see CLAUDE.md`.
-- `paper/`, `reports/`: human-written prose; grammar suggestions only.
+- `paper/`, `reports/`: human-written prose.
 
 ## Repository layout
 
@@ -101,7 +101,6 @@ data/mipnerf360/<scene>/
 | Config | Purpose |
 | --- | --- |
 | `configs/fit.yaml` | Single-image fit, SfM init, 300 iterations |
-| `configs/fit_random.yaml` | Single-image fit, random init |
 | `configs/dev.yaml` | Full trainer, 7k iterations |
 | `configs/final.yaml` | Full trainer, 30k iterations |
 
@@ -177,3 +176,9 @@ Each run writes `runs/<run_name>/`:
 `loss`, `l1` and `ssim` are means over the log interval; `s_per_it` is wall time per
 iteration after a device sync (ignore the first interval, which includes warm-up).
 `n_pairs` is empty for the dense renderer.
+
+## Splatted Scenes
+1. Bonsai at 1/8 resolution, converted to ply and uploaded to Supersplat, viewable here: https://superspl.at/scene/3a9ab016
+2. Garden at 1/4 resolution, converted to ply and uploaded to Supersplat, viewable here: https://superspl.at/scene/68b498f7
+
+Both scenes took about 7-8 hours on an AMD Radeon 9070xt, with checkpointing on. Bonsai averaged 5.7-6 GB of vram with ~206k Gaussans, and Garden 7-8 GB with ~130k.   
