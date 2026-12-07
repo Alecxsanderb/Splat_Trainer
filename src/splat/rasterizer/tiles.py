@@ -6,7 +6,6 @@ import torch
 # tiles are squares; this is the length of one side in pixels
 TILE = 16
 
-# TODO: finish docstring
 def tile_rects(
         means2d: torch.Tensor, 
         radii: torch.Tensor, 
@@ -19,8 +18,13 @@ def tile_rects(
         torch.Tensor
         ]:
     """
-    Finds the rectangle of tiles each Gaussian spans
-
+    Finds the rectangle of tiles each Gaussian spans. The tiles overlaping the Gaussian are
+    found by drawing a square with the radii value around the centroid.
+    Args:
+        means2d: centroids of Gaussians; where the centers are on screen
+        radii: the maximum extent of each Gaussian's projection
+        Tx: number of tiles accross the x axis
+        Ty: number of tiles accross the y axis
     Returns:
         x_min: tensor of the minimum tile x-coordinate for each Gaussian
         y_min: tensor of the minimum tile y-coordinate for each Gaussian
@@ -111,7 +115,6 @@ def expand_pairs(
 
 
 
-# TODO: finish docstring
 def sort_pairs(
         gid: torch.Tensor, 
         tile: torch.Tensor, 
@@ -121,8 +124,11 @@ def sort_pairs(
         torch.Tensor
     ]:
     """
-    Groups Gaussian-tile pairs by tile, sorted by depth
-
+    Groups Gaussian-tile pairs by tile, sorted by depth.
+    Args:
+        gid: Gaussian ids
+        tile: tile ids
+        depths: z values for each Gaussian
     Returns:
         gauss_ids: M-length tensor of gaussian ids, 
     """
@@ -143,10 +149,16 @@ def sort_pairs(
     return gauss_ids, tile_sorted
 
 
-# TODO: finish docstring
-# TODO: finish comments
 def tile_ranges(tile_sorted, T):
     """
+    Find the range of indicies in the list of Gaussians belonging to each tile.
+    In other words, a way of denoting the Gaussians that belong to each tile.
+    Args:
+        tile_sorted: an M-length sorted list of tile ids
+        T: total number of tiles
+    Returns:
+        (T, 2) shape tensor where entry t holds start, end of that tiles run in
+            gauss_ids
     """
     counts = torch.bincount(tile_sorted, minlength=T)
     ends = torch.cumsum(counts, 0)
@@ -163,12 +175,28 @@ def bin_and_sort(
         radii, 
         depths, 
         H, 
-        W):
+        W
+    ):
     """
+    Finds the tiles each Gaussian belongs to. Sorts the Gaussians in each tile by depth
+    within that tile.
+    Args:
+        means2d: Gaussian centroids
+        radii: maximum extent of Gaussians
+        depths: z axis values
+        H: height of image
+        W: width
+    Returns:
+        gauss_ids: M length tensor of Gaussian ids, grouped by tile and ordered by depth
+            within that group
+        ranges: the range of gauss_ids indicies corresponding to each tile. A Tx2 tensor
+            indicating which portion of gauss_ids corresponds to that tile
+        M: number of Gaussian-tile pairs
     """
     # compute tile grid size
     Tx = (W + (TILE - 1)) // TILE
     Ty = (H + (TILE - 1)) // TILE
+    # number of tiles
     T = Tx * Ty
     with torch.no_grad():
         x_min, y_min, width, count = tile_rects(means2d=means2d.detach(), radii=radii, Tx=Tx, Ty=Ty)
@@ -176,6 +204,7 @@ def bin_and_sort(
         gauss_ids, tile_sorted = sort_pairs(gid, tile, depths)
         ranges = tile_ranges(tile_sorted=tile_sorted, T=T)
 
+    # number of Gaussian-tile pairs
     M = gauss_ids.numel()
     return gauss_ids, ranges, M
 

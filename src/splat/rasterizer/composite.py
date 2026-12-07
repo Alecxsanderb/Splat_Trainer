@@ -34,9 +34,17 @@ def pixel_centers(H, W, *, dtype, device):
 
     return pix
 
-# TODO: docstring & comments
 def tile_pixels(H, W, *, dtype, device):
     """
+    Produces pixels in a tiled tensor layout.
+    Args:
+        H: height
+        W: width
+        dtype: data type
+        device: device type
+    Returns:
+        tiled pixel grid
+        a mask of pixels to not be rendered (padding at edges of image)
     """
     Tx = (W + (TILE - 1)) // TILE
     Ty = (H + (TILE - 1)) // TILE
@@ -190,7 +198,6 @@ def _blend_chunk(
 
 
 
-# TODO: finish comments
 def composite_dense(
         proj: Projected,
         H,
@@ -212,6 +219,7 @@ def composite_dense(
         W: width of the view
         K: the chunk size for _blend_chunk()
         exact: see _blend_chunk() docstring
+        checkpoint: whether to use pytorch checkpointing
         return_contrib: toggle for whether the contribution of each Gaussian should be tracked; only used for potential optimizations
     Returns:
         RenderOutput:
@@ -316,6 +324,25 @@ def composite_tiled(
         return_contrib=False
     ) -> RenderOutput:
     """
+    Tiled compositor of an image. Tiled means the screen is divided into tiles and
+    those tiles store lists of the Gaussians that overlap with them. This way, 
+    a pixel only needs to check the Gaussians in its tile to render.
+    Args:
+        proj: the output of project(); all the info about how Gaussians are drawn on screen
+        H: height of the view
+        W: width of the view
+        bg: background color
+        K: the chunk size for _blend_chunk()
+        exact: see _blend_chunk() docstring
+        checkpoint: whether to use pytorch checkpointing
+        return_contrib: toggle for whether the contribution of each Gaussian should be tracked; only used for potential optimizations
+    Returns:
+        RenderOutput:
+                "image",   H x W x 3, rgb values per pixel
+                "final_T", H x W, the remaining transmittance for each pixel
+                "means2d", N x 2, float
+                "radii",   N, int32
+                "contrib"  N, defaults to None
     """
     # device, dtype, and number of Gaussians (N)
     device = proj.means2d.device
@@ -350,6 +377,7 @@ def composite_tiled(
     rgb = torch.zeros(T, (TILE * TILE), 3, device=device, dtype=dtype)
     slot = torch.arange(K, device=device)
 
+    # unused
     if return_contrib:
         contrib = torch.zeros(N, device=device, dtype=dtype)
     else:
@@ -405,12 +433,13 @@ def composite_tiled(
         if return_contrib:
             contrib.index_add_(0, gids.reshape(-1), (w_entry * entry_valid).reshape(-1))
 
+    # add background color
     bg = torch.as_tensor(bg, dtype=dtype, device=device)
     image_tiles = rgb + T_run[..., None] * bg
+
+    # undo the tiling
     image = image_tiles.reshape(Ty, Tx, TILE, TILE, 3).permute(0, 2, 1, 3, 4)
-
     image = image.reshape(Ty * TILE, Tx * TILE, 3)[:H, :W]
-
 
     final_T = T_run.reshape(Ty, Tx, TILE, TILE).permute(0, 2, 1, 3)
     final_T = final_T.reshape(Ty * TILE, Tx * TILE)[:H, :W]
