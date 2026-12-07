@@ -22,6 +22,7 @@ class TrainConfig:
     checkpoint: bool = True # whether to use torch checkpoint to save memory
     sh_interval: int = 1000
     save_interval: int = 1000 # how often to save the splat
+    downsample: int = 8
 
     # learning rates
     lr_xyz_init: float = 1.6e-4

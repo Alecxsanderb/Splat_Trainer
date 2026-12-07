@@ -60,7 +60,7 @@ def setup(cfg: config.TrainConfig) -> Setup:
         raise FileExistsError(f"{run_folder} already exists")
 
     scene_path = Path(splat.__file__).parents[2] / "data" / cfg.scene
-    scene_data = scene.load_scene(scene_path, device=cfg.device)
+    scene_data = scene.load_scene(scene_path, downsample=cfg.downsample, device=cfg.device)
 
     if cfg.init == "sfm":
         gaussians = Gaussians.from_sfm(scene_data.points3D, scene_data.colors, device=cfg.device)

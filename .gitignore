@@ -17,6 +17,18 @@ runs/*
 runs/smoke1/compare_train_0.png
 runs/smoke1/gaussians.pt
 
+!runs/dev_sfm_7k
+runs/dev_sfm_7k/*
+!runs/dev_sfm_7k/config.yaml
+!runs/dev_sfm_7k/log.csv
+!runs/dev_sfm_7k/compare_train_0.png
+
+!runs/garden_sfm_7k
+runs/garden_sfm_7k/*
+!runs/garden_sfm_7k/config.yaml
+!runs/garden_sfm_7k/log.csv
+!runs/garden_sfm_7k/compare_train_0.png
+
 # Artifacts
 *.ply
 *.pt

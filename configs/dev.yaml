@@ -1,7 +1,8 @@
 # dev run
-run_name: dev_sfm_7k
-scene: mipnerf360/bonsai
+run_name: garden_sfm_7k
+scene: mipnerf360/garden
 iterations: 7000
 log_interval: 50
+downsample: 4
 device: cuda # I have an AMD card but torch supports the ROCm env using the same cuda syntax
 # leaving out the FixedView line causes the program to default to None, so it uses the ShuffledSampler
